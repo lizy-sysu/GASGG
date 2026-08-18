@@ -1,184 +1,158 @@
-[![License](https://img.shields.io/badge/license-apache%202.0-60C060.svg)](https://github.com/Zhuzi24/SGG-ToolKit?tab=Apache-2.0-1-ov-file)
-[![Awesome](https://cdn.rawgit.com/sindresorhus/awesome/d7305f38d29fed78fa85652e3a63e154dd8e8829/media/badge.svg)](https://github.com/Zhuzi24/SGG-ToolKit)
-<img alt="GitHub watchers" src="https://img.shields.io/github/watchers/Zhuzi24/SGG-ToolKit?style=social"> <img alt="GitHub stars" src="https://img.shields.io/github/stars/Zhuzi24/SGG-ToolKit?style=social"> <img alt="GitHub forks" src="https://img.shields.io/github/forks/Zhuzi24/SGG-ToolKit?style=social"> <img src="https://komarev.com/ghpvc/?username=SGG-ToolKit" />
+# GASGG: Geography-Aware Scene Graph Generation for Remote Sensing Imagery
 
-<h1 style="text-align: center;">STAR: A First-Ever Dataset and A Large-Scale Benchmark for Scene Graph Generation in Large-Size Satellite Imagery</h1>
-
-The official implementation of the paper TPAMI2025-"STAR: A First-Ever Dataset and A Large-Scale Benchmark for Scene Graph Generation in Large-Size Satellite Imagery".
+This is the open source code for the paper **GASGG: Geography-Aware Scene Graph Generation for Remote Sensing Imagery**
 
 ## 📢 Latest Updates
-:fire::fire::fire: Last Updated on 2025-04-18 :fire::fire::fire:
 
-📆 [**2025-04-18**] : We open-source the code of SGG-ToolKit and the whole SGG annotation files of STAR, see [DATASET.md](DATASET.md). And we also have open sourced annotation files for object detection test set, see [STAR_OBJ_TEST_ANO](https://huggingface.co/datasets/Zhuzi24/STAR/tree/main).
+🔥 **2026-08-18**: We release the source code of GASGG.
 
-📆 [**2024-10-20**] : We open-source the relationship prediction dataset and evaluation port of STAR, see "Download Links" in https://linlin-dev.github.io/project/STAR.html.
+---
 
-📆 [**2024-08-05**] : We open-source the object detection dataset and evaluation port of STAR, see "Download Links" in https://linlin-dev.github.io/project/STAR.html.
+## 📌 Introduction
 
-📆 [**2024-07-04**] : Update paper on arxiv, see [click here](https://arxiv.org/abs/2406.09410)
+Remote sensing scene graph generation (SGG) aims to detect geographic entities together with their spatial relationships (e.g., building adjacent to road, bridge crossing river), providing a structured semantic representation for high-level Earth observation understanding. However, existing SGG methods are primarily developed for natural images, where relation reasoning mainly relies on visual appearance or object interactions, whereas remote sensing relationships are instead shaped by geospatial regularity, making accurate relation reasoning particularly challenging. To address this challenge, we propose GASGG, a geography-aware scene graph generation framework that progressively enhances graph-based relation reasoning from geometry-preserving representation learning to geography-guided relation inference. Specifically, relation representations are first learned by a locality-preserving graph neural network that effectively aggregates semantic context while maintaining discriminative local spatial structures. Building upon geometry-aware representations, a gated message propagation strategy further regulates contextual information flow to suppress unreasonable interactions during graph reasoning. Finally, a geographic co-occurrence prior is dynamically incorporated into relation prediction to inject remote sensing spatial priors and encourage geographically plausible entity–relation combinations. Extensive experiments on the STAR and ReCon1M benchmarks demonstrate that GASGG consistently outperforms state-of-the-art methods under PredCls, SGCls, and SGDet settings, yielding up to 7.4% and 6.4% improvements in SGDet Recall@100 over previous methods on STAR and ReCon1M, respectively, validating geography-aware relation reasoning as an effective paradigm for geographically grounded remote sensing scene understanding.
 
-📆 [**2024-06-14**] : Our paper is available open on arxiv, [click here](https://arxiv.org/abs/2406.09410) to go to it!
-
-📆 [**2024-06-13**] : Update project.
-
-## 🚀🚀🚀 Highlights
-
-We construct STAR, the first large-scale dataset for scene graph generation in large-size VHR SAI. Containing  more than  `210,000` objects and over `400,000` triplets for SGG in large-size VHR SAI.
-
-<p align="center">
-<img src="demo/distr.jpg" alt="scatter" width="98%"/> 
-</p>
-
-[https://private-user-images.githubusercontent.com/29257168/339049597-2d027f2c-8911-45ba-b4dd-7f95111465a9.mp4](https://private-user-images.githubusercontent.com/29257168/345304070-0d1b8726-5a46-4182-95b9-bc70a050e49b.mp4)
-
-
-
-## 📌 Abstract
-Scene graph generation (SGG) in satellite imagery (SAI) benefits promoting understanding of geospatial scenarios from perception to cognition. In SAI, objects exhibit great variations in scales and aspect ratios, and there exist rich relationships between objects (even between spatially disjoint objects), which makes it attractive to holistically conduct SGG in large-size very-high-resolution (VHR) SAI. However, there lack such SGG datasets. Due to the complexity of large-size SAI, mining triplets <subject, relationship, object> heavily relies on long-range contextual reasoning. Consequently, SGG models designed for small-size natural imagery are not directly applicable to large-size SAI. This paper constructs a large-scale dataset for SGG in large-size VHR SAI with image sizes ranging from <b>512 × 768</b> to <b>27,860 × 31,096</b> pixels, named <b>STAR</b> (<b>S</b>cene graph genera<b>T</b>ion in l<b>A</b>rge-size satellite image<b>R</b>y), encompassing over <b>210K</b> objects and over <b>400K</b> triplets. To realize SGG in large-size SAI, we propose a context-aware cascade cognition (CAC) framework to understand SAI regarding object detection (OBD), pair pruning and relationship prediction for SGG. We also release a SAI-oriented SGG toolkit with about <b>30</b> OBD and <b>10</b> SGG methods which need further adaptation by our devised modules on our challenging STAR dataset. **The STAR dataset will be made publicly available at [STAR](https://linlin-dev.github.io/project/STAR.html)**.
-
-## 📝 Overview of ToolBox
-<p align="center">
-<img src="demo/toolbox.jpg" alt="scatter" width="98%"/> 
-</p>
+![GASGG Visualization](fig.png)
+---
 
 ## 🛠️ Installation
-Check [INSTALL.md](INSTALL.md) for installation instructions.
+
+```bash
+# download the SGG_ToolKit project manually or via git.
+git clone https://github.com/lizy-sysu/GASGG.git
+cd SGG_ToolKit
+
+conda create -n SGG_ToolKit python=3.8  
+conda activate SGG_ToolKit
+
+conda install ipython scipy h5py
+pip install ninja yacs cython matplotlib tqdm opencv-python overrides shapely ipdb
+
+# Installing torch, after my attempts, is more successful with pip than conda!, the installation commands can be found here: https://pytorch.org/get-started/previous-versions/
+pip install torch==1.7.1+cu110 torchvision==0.8.2+cu110 torchaudio==0.7.2 -f https://download.pytorch.org/whl/torch_stable.html
+
+# Compile cocoapi and apex, the same as https://github.com/KaihuaTang/Scene-Graph-Benchmark.pytorch
+download cocoapi.zip in https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS/tree/main, then unzip it # git clone https://github.com/cocodataset/cocoapi.git, can try multiple times or check the network and if it fails
+cd cocoapi/PythonAPI
+python setup.py build_ext install
+
+download apex.zip in https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS/tree/main, then unzip it # git clone https://github.com/NVIDIA/apex.git, can try multiple times or check the network and if it fails
+cd apex
+# "python setup.py install --cuda_ext --cpp_ext" will limit the specific version, designed to modify the setup.py, after trying it will work
+python setup.py install 
+
+ pip install torch-geometric==2.0.4  torch-scatter==2.0.7 torch-sparse==0.6.9 
+ pip install numpy==1.23.5
+
+# Overall compilation
+python setup.py build develop
+
+# need to install mmrotate and mmdetection for STAR dataset
+cd mmrote_RS
+pip install openmim
+mim install mmcv-full==1.7.1 
+mim install mmdet==2.26.0
+pip install -r requirements/build.txt
+pip install -v -e .
+
+Please make sure that the installed PyTorch, CUDA, GCC/G++, MMCV, MMDetection, and MMRotate versions are compatible with each other.
+
+If you encounter any issues during installation, please refer to https://github.com/Zhuzi24/SGG-ToolKit for additional installation instructions and troubleshooting guidance.
+```
+---
 
 ## 🔖 Dataset
-Check [DATASET.md](DATASET.md) for instructions of dataset preprocessing.
+GASGG is evaluated on remote sensing scene graph generation datasets, including:
 
-## ✏️ Metrics and Results
-Explanation of metrics in our toolkit and reported results for OBD and SGG are given in [METRICS.md](METRICS.md). 
+- **STAR**
+- **ReCon1M**
 
-## ✒️ Object Detection
-If you are only involved in OBB/HBB object detection, you can refer to [STAR-MMRotate](https://github.com/yangxue0827/STAR-MMRotate) and [STAR-MMDetection](https://github.com/Zhuzi24/STAR-MMDetection).
+Please prepare the datasets according to the corresponding dataset organization and configuration files before testing.
 
+The dataset paths should be correctly specified in the configuration files, including image, annotation, and pretrained object detection model paths.
 
-## Examples of the Running Command
-You can download the pretrained model of HOD-Net for [OBB](https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS)/[HBB](https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS) type 
-(backbone is Swin-L), which we used in the paper, then put them in Pretrained_Obj folder.\
-Follow the [Scripts]() to run the code, key commands for training and test scripts should be set up as follows：
+---
 
-The [Glove file](https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS) also needs to be downloaded and extracted into the folder SGG-ToolKit.
+## 🧪 Testing
 
-<!-- If you only need to test or validate, just use command:
-`Only_test True 
-test_outpath "$path"
-`or 
-`Only_val True 
-val_outpath "$path"`
-and still run relation_train_net.py. -->
+After preparing the environment, datasets, and pretrained models, the trained GASGG models can be evaluated using the scripts provided in:
 
-### training script
+```text
+Scripts/
+```
 
-    #!/bin/bash 
-    export CUDA_VISIBLE_DEVICES=2
-    export NUM_GUP=1
-    MODEL_NAME='LOBB_RPCM_predcls_train'
+### PredCls
 
-    path="./Checkpoints/${MODEL_NAME}/"
-    mkdir -p "$path"
+```bash
+bash Scripts/LOBB_GASGG_predcls_test.sh
+```
 
-    python3 \
-    tools/relation_train_net.py \
-    --config-file "configs/e2e_relation_X_101_32_8_FPN_1x_trans_base.yaml" \
-    --mm_config "configs/RSOBB/STAR_obb_predcls_sgcls.py" \
-    --mm_weight "Pretrained_Obj/HBB_swin_L_OBD.pth" \  or OBB_swin_L_OBD.pth
-    .
-    .
-    .
-    MODEL.ROI_RELATION_HEAD.USE_GT_BOX True \
-    MODEL.ROI_RELATION_HEAD.USE_GT_OBJECT_LABEL True \
-    MODEL.ROI_RELATION_HEAD.PREDICTOR RPCM \ # Switching Models
-    Type "Large_RS_OBB"  \  # Switching Type, Large_RS_OBB/Large_RS_HBB/...
-    filter_method "PPG" \ 
-    
-If you only need to test or validate, assign the trained weight path to --mm_weight, and use command:
-`Only_test True 
-test_outpath "$path"
-`or 
-`Only_val True 
-val_outpath "$path"`
-and still run relation_train_net.py.
+### SGCls
 
-## 🔑 Relationship Prediction Weights
+```bash
+bash Scripts/LOBB_GASGG_sgcls_test.sh
+```
 
-| OBD Type | Relationship Prediction | Venue | PredCls | SGCls | SGDet |
-|----------|-------------------------|-------|---------|-------|-------|
-| HBB      | IMP                     | CVPR'17 | [IMP-PredCls]() | [IMP-SGCls]() | [IMP-SGDet]() |
-|          | Motif                   | CVPR'18 | [Motif-PredCls]() | [Motif-SGCls]() | [Motif-SGDet]() |
-|          | GPS-Net                 | CVPR'20 | [GPS-Net-PredCls]() | [GPS-Net-SGCls]() | [GPS-Net-SGDet]() |
-|          | SHA                     | CVPR'22 | [SHA-PredCls]() | [SHA-SGCls]() | [SHA-SGDet]() |
-|          | HETSGG                  | AAAI'23 | [HETSGG-PredCls]() | [HETSGG-SGCls]() | [HETSGG-SGDet]() |
-|          | PE-Net                  | CVPR'23 | [PE-Net-PredCls]() | [PE-Net-SGCls]() | [PE-Net-SGDet]() |
-|          | **RPCM (Ours)**         | TPAMI'25 | [RPCM-PredCls](https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS) | [RPCM-SGCls](https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS) | [RPCM-SGDet](https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS) |
-| OBB      | IMP                     | CVPR'17 | [IMP-PredCls]() | [IMP-SGCls]() | [IMP-SGDet]() |
-|          | Motif                   | CVPR'18 | [Motif-PredCls]() | [Motif-SGCls]() | [Motif-SGDet]() |
-|          | GPS-Net                 | CVPR'20 | [GPS-Net-PredCls]() | [GPS-Net-SGCls]() | [GPS-Net-SGDet]() |
-|          | SHA                     | CVPR'22 | [SHA-PredCls]() | [SHA-SGCls]() | [SHA-SGDet]() |
-|          | HETSGG                  | AAAI'23 | [HETSGG-PredCls]() | [HETSGG-SGCls]() | [HETSGG-SGDet]() |
-|          | PE-Net                  | CVPR'23 | [PE-Net-PredCls]() | [PE-Net-SGCls]() | [PE-Net-SGDet]() |
-|          | **RPCM (Ours)**         | TPAMI'25 | [RPCM-PredCls](https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS) | [RPCM-SGCls](https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS) | [RPCM-SGDet](https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS) |
+### SGDet
+
+```bash
+bash Scripts/LOBB_GASGG_sgdet_test.sh
+```
+
+Before testing, please check the following settings in the corresponding scripts and configuration files:
+
+```text
+Dataset path
+Pretrained object detection model
+Trained GASGG checkpoint
+Output directory
+CUDA_VISIBLE_DEVICES
+```
+
+---
+
+## 🔑 Pretrained Models
+
+Pretrained GASGG models will be released after the paper is published.
+
+| Dataset | Task | Model |
+|---------|------|-------|
+| STAR | PredCls | Coming soon |
+| STAR | SGCls | Coming soon |
+| STAR | SGDet | Coming soon |
+| ReCon1M | PredCls | Coming soon |
+| ReCon1M | SGCls | Coming soon |
+| ReCon1M | SGDet | Coming soon |
 
 
+---
 
-## 🖊️ Citation
+## ✒️ Citation
 
-If you find this work helpful for your research, please consider giving this repo a star ⭐ and citing our papers:
+If you find GASGG useful for your research, please consider citing our work:
 
 ```bibtex
-@ARTICLE{STAR,
-    author={Li, Yansheng and Wang, Linlin and Wang, Tingzhu and Yang, Xue and Luo, Junwei and Wang, Qi and Deng, Youming and Wang, Wenbin and Sun, Xian and Li, Haifeng and Dang, Bo and Zhang, Yongjun and Yu, Yi and Yan, Junchi},
-    journal={IEEE Transactions on Pattern Analysis and Machine Intelligence}, 
-    title={STAR: A First-Ever Dataset and a Large-Scale Benchmark for Scene Graph Generation in Large-Size Satellite Imagery}, 
-    year={2025},
-    volume={47},
-    number={3},
-    pages={1832-1849},
-    keywords={Stars;Annotations;Marine vehicles;Satellite images;Visualization;Object detection;Cognition;Benchmark testing;Complexity theory;Bridges;Large-size satellite imagery;object detection;relationship prediction;scene graph generation benchmark},
-    doi={10.1109/TPAMI.2024.3508072}}
-
-@InProceedings{SBP,
-    author="Li, Yansheng and Wang, Tingzhu and Wu, Kang and Wang, Linlin and Guo, Xin and Wang, Wenbin",
-    editor="Leonardis, Ale{\v{s}} and Ricci, Elisa and Roth, Stefan and Russakovsky, Olga and Sattler, Torsten and Varol, G{\"u}l",
-    title="Fine-Grained Scene Graph Generation via Sample-Level Bias Prediction",
-    booktitle="Computer Vision -- ECCV 2024",
-    year="2025",
-    publisher="Springer Nature Switzerland",
-    pages="18--35"}
-	
-@article{SkySenseGPT,
-    title={SkySenseGPT: A Fine-Grained Instruction Tuning Dataset and Model for Remote Sensing Vision-Language Understanding},
-    author={Luo, Junwei and Pang, Zhen and Zhang, Yongjun and Wang, Tingzhu and Wang, Linlin and Dang, Bo and Lao, Jiangwei and Wang, Jian and Chen, Jingdong and Tan, Yihua and Li, Yansheng},
-    journal={arXiv preprint arXiv:2406.10100},
-    year={2024}}
-
-@article{HBD,
-    title={Learning to Holistically Detect Bridges From Large-Size VHR Remote Sensing Imagery},
-    author={Li, Yansheng and Luo, Junwei and Zhang, Yongjun and Tan, Yihua and Yu, Jin-Gang and Bai, Song},
-    journal={IEEE Transactions on Pattern Analysis and Machine Intelligence},
-    volume={44},
-    number={11},
-    pages={7778--7796},
-    year={2024},
-    publisher={IEEE}}
-
-@inproceedings{HML,
-    title={Hierarchical Memory Learning for Fine-grained Scene Graph Generation},
-    author={Deng, Youming and Li, Yansheng and Zhang, Yongjun and Xiang, Xiang and Wang, Jian and Chen, Jingdong and Ma, Jiayi},
-    booktitle={European Conference on Computer Vision},
-    pages={266--283},
-    year={2022},
-    organization={Springer}}
+@article{GASGG,
+  title   = {GASGG: Geography-Aware Scene Graph Generation for Remote Sensing Imagery},
+  author  = {Zeyu Li},
+  journal = {IEEE Transactions on Image Processing},
+  year    = {2026}
+}
 ```
-## Acknowledgment
-Our code is based on [Scene-Graph-Benchmark.pytorch](https://github.com/KaihuaTang/Scene-Graph-Benchmark.pytorch), [MMDetection](https://github.com/open-mmlab/mmdetection) and [MMRotate](https://github.com/open-mmlab/mmrotate), we sincerely thank them.
-Icons from [here](https://coderfix.blog.csdn.net/article/details/117281035?spm=1001.2101.3001.6650.2&utm_medium=distribute.pc_relevant.none-task-blog-2%7Edefault%7ECTRLIST%7ERate-2-117281035-blog-137957144.235%5Ev43%5Epc_blog_bottom_relevance_base9&depth_1-utm_source=distribute.pc_relevant.none-task-blog-2%7Edefault%7ECTRLIST%7ERate-2-117281035-blog-137957144.235%5Ev43%5Epc_blog_bottom_relevance_base9&utm_relevant_index=5), thanks for their beautiful patterns!
 
-<!-- ## 📃 License
+---
 
-This project is released under the [Apache license](LICENSE). Parts of this project contain code and models from other sources, which are subject to their respective licenses. -->
+## 🙏 Acknowledgment
 
-# ⭐️ Star History
+Our code is based on the following open-source projects:
 
-[![Star History Chart](https://api.star-history.com/svg?repos=Zhuzi24/SGG-ToolKit&type=Date)](https://star-history.com/#Zuzhi/SGG-ToolKit&Date)
+- [Scene-Graph-Benchmark.pytorch](https://github.com/KaihuaTang/Scene-Graph-Benchmark.pytorch)
+- [SGG-ToolKit](https://github.com/Zhuzi24/SGG-ToolKit)
+
+We sincerely thank the authors and contributors of these projects.
+
+---
+
+## 📄 License
+
+This project is released under the **Apache License 2.0**. Parts of this project are based on other open-source projects and are subject to their respective licenses.
