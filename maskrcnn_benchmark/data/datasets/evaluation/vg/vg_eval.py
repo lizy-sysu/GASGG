@@ -148,6 +148,21 @@ def do_vg_evaluation(
             result_str += eval_pair_accuracy.generate_print_string(mode)
         result_str += '=' * 100 + '\n'
 
+        # ===============================
+        # Save confusion matrix labels
+        # ===============================
+        if output_folder:
+            np.save(
+                os.path.join(output_folder, "cm_gt.npy"),
+                np.array(eval_recall.cm_gt)
+            )
+
+            np.save(
+                os.path.join(output_folder, "cm_pred.npy"),
+                np.array(eval_recall.cm_pred)
+            )
+
+            print("Confusion matrix labels saved.")
 
     logger.info(result_str)
     

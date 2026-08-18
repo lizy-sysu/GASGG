@@ -7,7 +7,7 @@ import copy
 #
 class DatasetCatalog(object):
     # configure your dataset root here
-    DATA_DIR = "/media/dell/data1/WTZ/config_files_for_framework/datav3/STAR_SGG/"   # "/media/dell/data1/WTZ/RTPB-RM/datasets/"
+    DATA_DIR = "/home/heda/lzy/STAR_SGG"   # "/home/heda/lzy/STAR_SGG/"
     DATASETS = {
         "coco_2017_train": {
             "img_dir": "coco/train2017",

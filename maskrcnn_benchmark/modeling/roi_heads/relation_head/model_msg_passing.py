@@ -174,11 +174,16 @@ class PairwiseFeatureExtractor(nn.Module):
         # position embedding
         # encode the geometry information of bbox in relationships
         self.geometry_feat_dim = 128
-        self.pos_embed = nn.Sequential(*[
-            make_fc(9, 32), nn.BatchNorm1d(32, momentum=0.001),
-            make_fc(32, self.geometry_feat_dim), nn.ReLU(inplace=True),
-        ])
-
+        # self.pos_embed = nn.Sequential(*[
+        #     make_fc(9, 32), nn.BatchNorm1d(32, momentum=0.001),
+        #     make_fc(32, self.geometry_feat_dim), nn.ReLU(inplace=True),
+        # ])
+        self.pos_embed = nn.Sequential(
+            make_fc(9, 32),
+            nn.LayerNorm(32),
+            nn.ReLU(inplace=True),
+            make_fc(32, self.geometry_feat_dim),
+        )
         if self.rel_feature_type in ["obj_pair", "fusion"]:
             self.spatial_for_vision = config.MODEL.ROI_RELATION_HEAD.CAUSAL.SPATIAL_FOR_VISION
             if self.spatial_for_vision:

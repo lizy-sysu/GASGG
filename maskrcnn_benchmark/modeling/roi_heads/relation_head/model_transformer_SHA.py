@@ -91,7 +91,9 @@ class MultiHeadAttention(nn.Module):
         k = k.permute(2, 0, 1, 3).contiguous().view(-1, len_k, d_k) # (n*b) x lk x dk
         v = v.permute(2, 0, 1, 3).contiguous().view(-1, len_v, d_v) # (n*b) x lv x dv
 
-        mask = mask.repeat(n_head, 1, 1) # (n*b) x .. x ..
+        # mask = mask.repeat(n_head, 1, 1) # (n*b) x .. x ..
+        mask = mask.unsqueeze(1).expand(-1, n_head, -1, -1)
+        mask = mask.reshape(-1, mask.size(-2), mask.size(-1))
         output, attn = self.attention(q, k, v, mask=mask)
 
         output = output.view(n_head, sz_b, len_q, d_v)
@@ -159,32 +161,37 @@ class TransformerEncoder(nn.Module):
             for _ in range(n_layers)])
 
     def forward(self, input_feats, num_objs):
-        """
-        Args:
-            input_feats [Tensor] (#total_box, d_model) : bounding box features of a batch
-            num_objs [list of int] (bsz, ) : number of bounding box of each image
-        Returns:
-            enc_output [Tensor] (#total_box, d_model)
-        """
-        original_input_feats = input_feats
-        input_feats = input_feats.split(num_objs, dim=0)
-        input_feats = nn.utils.rnn.pad_sequence(input_feats, batch_first=True)
-
-        # -- Prepare masks
-        bsz = len(num_objs)
         device = input_feats.device
-        pad_len = max(num_objs)
-        num_objs_ = torch.LongTensor(num_objs).to(device).unsqueeze(1).expand(-1, pad_len)
-        slf_attn_mask = torch.arange(pad_len, device=device).view(1, -1).expand(bsz, -1).ge(num_objs_).unsqueeze(1).expand(-1, pad_len, -1) # (bsz, pad_len, pad_len)
-        non_pad_mask = torch.arange(pad_len, device=device).to(device).view(1, -1).expand(bsz, -1).lt(num_objs_).unsqueeze(-1) # (bsz, pad_len, 1)
+        bsz = len(num_objs)
 
-        # -- Forward
-        enc_output = input_feats
+        enc_output = input_feats  # ❌ no pad_sequence
+
+        # build mask (simple version)
+        total_len = enc_output.size(0)
+
+        slf_attn_mask = None
+        non_pad_mask = None
+
+        start = 0
+        slf_attn_mask = torch.zeros((bsz, total_len, total_len), device=device).bool()
+        non_pad_mask = torch.zeros((total_len, 1), device=device).bool()
+
+        for i, n in enumerate(num_objs):
+            end = start + n
+            non_pad_mask[start:end] = 1
+            start = end
+
+        for i, n in enumerate(num_objs):
+            start = sum(num_objs[:i])
+            end = start + n
+            slf_attn_mask[i, start:end, start:end] = 1
+
         for enc_layer in self.layer_stack:
-            enc_output, enc_slf_attn = enc_layer(
+            enc_output, _ = enc_layer(
                 enc_output,
                 non_pad_mask=non_pad_mask,
-                slf_attn_mask=slf_attn_mask)
+                slf_attn_mask=slf_attn_mask
+            )
 
         enc_output = enc_output[non_pad_mask.squeeze(-1)]
         return enc_output

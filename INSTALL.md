@@ -15,7 +15,7 @@ cd SGG_ToolKit
 conda create -n SGG_ToolKit python=3.8  
 # Activate the virtual environment
 conda activate SGG_ToolKit
-
+# conda activate /home/heda/anaconda3_py38/envs/SGG_ToolKit
 # Start configuring other libraries
 conda install ipython scipy h5py
 pip install ninja yacs cython matplotlib tqdm opencv-python overrides shapely ipdb

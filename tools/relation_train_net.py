@@ -11,6 +11,9 @@ import os.path as osp
 import torch
 from mmcv.runner.checkpoint import save_checkpoint
 import warnings
+warnings.filterwarnings("ignore", message="Default upsampling behavior")
+warnings.filterwarnings("ignore", message="The default behavior for interpolate")
+warnings.filterwarnings("ignore", message="DeprecationWarning: anchor_generator")
 from mmcv.parallel import MMDataParallel, MMDistributedDataParallel
 from maskrcnn_benchmark.config import cfg
 from maskrcnn_benchmark.data import make_data_loader
@@ -537,7 +540,7 @@ def train(cfg, local_rank, distributed, logger, debug=False,use_GAN = False,mmcf
         model = model_mmcv
         use_mixed_precision = cfg.DTYPE == "float16"
         amp_opt_level = 'O1' if use_mixed_precision else 'O0'
-        model, optRimizer = amp.initialize(model, optimizer, opt_level=amp_opt_level)
+        model, optimizer = amp.initialize(model, optimizer, opt_level=amp_opt_level)
 
         eval_modules = (model.neck, model.backbone, model.rpn_head, model.roi_head )
     
@@ -728,7 +731,7 @@ def train(cfg, local_rank, distributed, logger, debug=False,use_GAN = False,mmcf
         
         val_result = None 
         if iteration % cfg.SOLVER.VAL_PERIOD == 0:  # 
-             val_result = run_val(cfg, model, val_data_loaders, distributed, logger,output_folder = cfg.outpath)
+             val_result = run_val(cfg, model, val_data_loaders, distributed, logger,output_folder = cfg.OUTPUT_DIR)
      
 
         if cfg.SOLVER.SCHEDULE.TYPE == "WarmupReduceLROnPlateau":

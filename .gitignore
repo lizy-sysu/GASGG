@@ -1,2 +1,36 @@
-
+# CodeGPT
 .codegpt
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Compiled extensions
+*.so
+
+# Build files
+build/
+dist/
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Archives
+*.zip
+
+# Environment
+.env
+
+# Embeddings
+glove/
+
+# Experiment outputs
+output/
+outputs/
+checkpoints/RPCM/rpcm_results/
+*.so

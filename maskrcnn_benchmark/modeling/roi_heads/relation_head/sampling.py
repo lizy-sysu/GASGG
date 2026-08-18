@@ -152,6 +152,13 @@ class RelationSampling(object):
         rel_labels = []
         rel_sym_binarys = []
         for img_id, (proposal, target) in enumerate(zip(proposals, targets)):
+
+            if not hasattr(proposal, 'bbox'):
+                print('invalid proposal:', type(proposal), proposal)
+                print('BAD PROPOSAL:', proposal)
+                print(type(proposal))
+                continue
+
             device = proposal.bbox.device
             prp_box = proposal.bbox
             prp_lab = proposal.get_field("labels").long()

@@ -11,7 +11,7 @@ from ..box_head.roi_box_feature_extractors import make_roi_box_feature_extractor
 from .roi_relation_feature_extractors import make_roi_relation_feature_extractor
 from .roi_relation_predictors import make_roi_relation_predictor
 from .inference import make_roi_relation_post_processor
-
+import os
 
 from .loss import make_roi_relation_loss_evaluator
 from .sampling import make_roi_relation_samp_processor
@@ -196,7 +196,55 @@ class ROIRelationHead(torch.nn.Module):
                 head. During testing, returns an empty dict.
         """
 
-        
+        # if not self.training and self.tasks == "Sgdets": 
+
+        #     max_obj = 2000
+        #     print("fields:", proposals[0].extra_fields.keys())
+
+        #     new_props = []
+        #     for p in proposals:
+
+        #         if len(p) > max_obj:
+
+        #             # 优先用 pred_scores
+        #             if p.has_field("pred_scores"):
+        #                 scores = p.get_field("pred_scores")
+        #             elif p.has_field("scores"):
+        #                 scores = p.get_field("scores")
+        #             else:
+        #                 print("Warning: no scores field, fallback to first N")
+        #                 idx = torch.arange(max_obj, device=p.bbox.device)
+        #                 p = p[idx]
+        #                 new_props.append(p)
+        #                 continue
+
+        #             _, idx = scores.topk(max_obj)
+        #             p = p[idx]
+
+        #         new_props.append(p)
+
+        #     proposals = new_props
+
+        #     print("num objects after filter:", [len(p) for p in proposals])
+
+        # ===== sgdet 限制 pair =====
+        # if not self.training and self.tasks == "Sgdets":
+
+        #     max_pairs = 4000000
+
+        #     if len(rel_pair_idxs[0]) > max_pairs:
+
+        #         print("num_pairs_before:", len(rel_pair_idxs[0]))
+
+        #         scores = proposals[0].get_field("pred_scores")
+
+        #         pair_scores = scores[rel_pair_idxs[0][:, 0]] * scores[rel_pair_idxs[0][:, 1]]
+
+        #         _, idx = pair_scores.topk(max_pairs)
+        #         rel_pair_idxs = [rel_pair_idxs[0][idx]]
+
+        #         print("num_pairs_after:", len(rel_pair_idxs[0]))
+
         if self.training : 
             # relation subsamples and assign ground truth label during training
             with torch.no_grad():
@@ -303,7 +351,85 @@ class ROIRelationHead(torch.nn.Module):
 
                 else:
                      result = self.post_processor((relation_logits, refine_logits), rel_pair_idxs, proposals)
+                
 
+                save_dir = os.path.join(
+                    cfg.MODEL.ROI_RELATION_HEAD.SGG_RESULT,
+                    "rpcm_results"
+                )
+
+                os.makedirs(save_dir, exist_ok=True)
+
+                res = result[0]
+
+                obj_labels = res.get_field("pred_labels")
+                obj_scores = res.get_field("pred_scores")
+
+                rel_pairs = res.get_field("rel_pair_idxs")
+                rel_labels = res.get_field("pred_rel_labels")
+                rel_scores = res.get_field("pred_rel_scores")
+
+                boxes = res.bbox
+
+                # 图像名
+                if "data" in targets[0].extra_fields:
+                    img_meta = targets[0].extra_fields["data"]["img_metas"]
+
+                    if isinstance(img_meta, list):
+                        filename = os.path.basename(
+                            img_meta[0].data["filename"]
+                        ).split('.')[0]
+                    else:
+                        filename = os.path.basename(
+                            img_meta.data["filename"]
+                        ).split('.')[0]
+                else:
+                    filename = f"iter_{ite}"
+
+                save_path = os.path.join(save_dir, filename + ".txt")
+
+                with open(save_path, "w") as f:
+
+                    f.write("===== OBJECTS =====\n\n")
+
+                    for i in range(len(boxes)):
+
+                        cls_id = obj_labels[i].item()
+                        score = obj_scores[i].item()
+
+                        cls_name = self.predictor.obj_classes[cls_id]
+
+                        box = boxes[i].detach().cpu().numpy()
+
+                        f.write(
+                            f"[{i}] "
+                            f"{cls_name} "
+                            f"score={score:.4f} "
+                            f"bbox={box.tolist()}\n"
+                        )
+
+                    f.write("\n===== RELATIONS =====\n\n")
+
+                    for i in range(len(rel_pairs)):
+
+                        s_idx = rel_pairs[i][0].item()
+                        o_idx = rel_pairs[i][1].item()
+
+                        pred_id = rel_labels[i].item()
+
+                        pred_name = self.predictor.rel_classes[pred_id]
+
+                        sub_name = self.predictor.obj_classes[obj_labels[s_idx].item()]
+
+                        obj_name = self.predictor.obj_classes[obj_labels[o_idx].item()]
+
+                        pred_score = rel_scores[i][pred_id].item()
+
+                        f.write(
+                            f"{s_idx}({sub_name}) "
+                            f"--{pred_name}({pred_score:.4f})--> "
+                            f"{o_idx}({obj_name})\n"
+                        )
                 return roi_features, result, {}
 
             

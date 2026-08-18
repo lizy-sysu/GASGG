@@ -12,31 +12,100 @@ import sys
 from maskrcnn_benchmark.modeling.utils import cat
 from .utils_relation import nms_overlaps
 
-def rel_vectors(names, wv_dir, wv_type='glove.6B', wv_dim=300):
+# def rel_vectors(names, wv_dir, wv_type='glove.6B', wv_dim=300, use_glove_processing=False):
+#     wv_dict, wv_arr, wv_size = load_word_vectors(wv_dir, wv_type, wv_dim)
+
+#     vectors = torch.Tensor(len(names), wv_dim)  # 51, 200
+#     vectors.normal_(0, 1)
+#     for i, token in enumerate(names):
+#         if i == 0:
+#             continue
+#         wv_index = wv_dict.get(token, None)
+#         if wv_index is not None:
+#             vectors[i] = wv_arr[wv_index]
+#         else:
+#             # 进行混合然后求平均
+#             if use_glove_processing:
+#                  token = token.replace("_", " ")            
+#             split_token = token.split(' ')
+#             stopwords = {'at', 'on', 'with', 'in', 'of'}
+#             ss = 0
+#             s_vec = torch.zeros(wv_dim)
+#             for s_token in split_token:
+#                 if use_glove_processing and s_token in stopwords:
+#                     continue
+#                 wv_index = wv_dict.get(s_token)
+#                 if wv_index is not None:
+#                     ss += 1
+#                     s_vec += wv_arr[wv_index]
+#                 else:
+#                     print("fail on {}".format(token))
+#             s_vec /= ss
+#             vectors[i] = s_vec
+
+#     return vectors
+
+def rel_vectors(names, wv_dir, wv_type='glove.6B', wv_dim=300, use_bias=False):
+    import torch
+
     wv_dict, wv_arr, wv_size = load_word_vectors(wv_dir, wv_type, wv_dim)
 
-    vectors = torch.Tensor(len(names), wv_dim)  # 51, 200
-    vectors.normal_(0, 1)
+    vectors = torch.zeros(len(names), wv_dim)
+
+    stopwords = {
+        'at', 'on', 'with', 'in', 'of', 'to', 'by', 'from', 'and', 'the'
+    }
+
     for i, token in enumerate(names):
-        if i == 0:
+
+        if i == 0:  # background
             continue
-        wv_index = wv_dict.get(token, None)
-        if wv_index is not None:
-            vectors[i] = wv_arr[wv_index]
-        else:
-            # 进行混合然后求平�?            
-            split_token = token.split(' ')
-            ss = 0
-            s_vec = torch.zeros(wv_dim)
-            for s_token in split_token:
-                wv_index = wv_dict.get(s_token)
-                if wv_index is not None:
-                    ss += 1
-                    s_vec += wv_arr[wv_index]
-                else:
-                    print("fail on {}".format(token))
-            s_vec /= ss
-            vectors[i] = s_vec
+
+        token = token.lower()
+
+        if use_bias:
+            token = token.replace("_", " ")
+
+        # split phrase
+        words = [w for w in token.split() if w != ""]
+
+        vecs = []
+        weights = []
+
+        for w in words:
+
+            if w in stopwords:
+                continue
+
+            idx = wv_dict.get(w, None)
+
+            if idx is not None:
+                vecs.append(wv_arr[idx])
+                # 简单权重：长度 bias（可选）
+                weights.append(len(w))
+            else:
+                continue
+
+        # --------------------------
+        # fallback
+        # --------------------------
+        if len(vecs) == 0:
+            vectors[i] = torch.randn(wv_dim) * 0.01
+            continue
+
+        vecs = torch.stack(vecs, dim=0)
+        weights = torch.tensor(weights, dtype=torch.float32).unsqueeze(1)
+
+        # weighted average
+        vec = (vecs * weights).sum(dim=0) / (weights.sum() + 1e-6)
+
+        # normalization（防止除0导致nan）
+        norm = vec.norm(p=2)
+
+        if norm > 1e-6:
+            vec = vec / norm
+
+        vectors[i] = vec
 
     return vectors
 
@@ -205,47 +274,73 @@ def encode_box_info(proposals):
     return torch.cat(boxes_info, dim=0)
 
 
-def obj_edge_vectors(names, wv_dir, wv_type='glove.6B', wv_dim=300):
+# def obj_edge_vectors(names, wv_dir, wv_type='glove.6B', wv_dim=300, use_glove_processing=False):
+#     wv_dict, wv_arr, wv_size = load_word_vectors(wv_dir, wv_type, wv_dim)
+
+#     vectors = torch.Tensor(len(names), wv_dim)
+#     vectors.normal_(0,1)
+
+#     for i, token in enumerate(names):
+#         wv_index = wv_dict.get(token, None)
+#         if wv_index is not None:
+#             vectors[i] = wv_arr[wv_index]
+#         else:
+#             # Try the longest word
+#             if use_glove_processing:
+#                  token = token.replace("_", " ")
+#             lw_token = sorted(token.split(' '), key=lambda x: len(x), reverse=True)[0]
+#             print("{} -> {} ".format(token, lw_token))
+#             wv_index = wv_dict.get(lw_token, None)
+#             if wv_index is not None:
+#                 vectors[i] = wv_arr[wv_index]
+#             else:
+#                 print("fail on {}".format(token))
+
+#     return vectors
+
+def obj_edge_vectors(names, wv_dir, wv_type='glove.6B', wv_dim=300, use_bias=False):
     wv_dict, wv_arr, wv_size = load_word_vectors(wv_dir, wv_type, wv_dim)
 
-    vectors = torch.Tensor(len(names), wv_dim)
-    vectors.normal_(0,1)
+    vectors = torch.zeros(len(names), wv_dim)
 
     for i, token in enumerate(names):
+        token = token.lower()
+
+        # 直接匹配
         wv_index = wv_dict.get(token, None)
+
         if wv_index is not None:
-            vectors[i] = wv_arr[wv_index]
+            vec = wv_arr[wv_index]
+
         else:
-            # Try the longest word
-            lw_token = sorted(token.split(' '), key=lambda x: len(x), reverse=True)[0]
-            print("{} -> {} ".format(token, lw_token))
-            wv_index = wv_dict.get(lw_token, None)
-            if wv_index is not None:
-                vectors[i] = wv_arr[wv_index]
+            # 预处理
+            if use_bias:
+                token = token.replace("_", " ")
+
+            words = [w for w in token.split(' ') if w != ""]
+
+            vecs = []
+
+            for w in words:
+                idx = wv_dict.get(w, None)
+
+                if idx is not None:
+                    vecs.append(wv_arr[idx])
+
+            if len(vecs) > 0:
+                vec = torch.stack(vecs, dim=0).mean(dim=0)
+
             else:
                 print("fail on {}".format(token))
+                vec = torch.randn(wv_dim) * 0.01
 
-    return vectors
+        # normalization（防止除0导致nan）
+        norm = vec.norm(p=2)
 
-def obj_edge_vectors(names, wv_dir, wv_type='glove.6B', wv_dim=300):
-    wv_dict, wv_arr, wv_size = load_word_vectors(wv_dir, wv_type, wv_dim)
+        if norm > 1e-6:
+            vec = vec / norm
 
-    vectors = torch.Tensor(len(names), wv_dim)
-    vectors.normal_(0,1)
-
-    for i, token in enumerate(names):
-        wv_index = wv_dict.get(token, None)
-        if wv_index is not None:
-            vectors[i] = wv_arr[wv_index]
-        else:
-            # Try the longest word
-            lw_token = sorted(token.split(' '), key=lambda x: len(x), reverse=True)[0]
-            print("{} -> {} ".format(token, lw_token))
-            wv_index = wv_dict.get(lw_token, None)
-            if wv_index is not None:
-                vectors[i] = wv_arr[wv_index]
-            else:
-                print("fail on {}".format(token))
+        vectors[i] = vec
 
     return vectors
 

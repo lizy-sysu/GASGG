@@ -42,7 +42,12 @@ class SGRecall(SceneGraphEvaluation):
     def __init__(self, result_dict):
         super(SGRecall, self).__init__(result_dict)
         
-
+        self.cm_gt = []
+        self.cm_pred = []
+        self.feature_before_cls = []
+        self.logits = []
+        self.probs = []
+        
     def register_container(self, mode):
         self.result_dict[mode + '_recall'] = {1000: [], 1500: [], 2000: []}
         # self.result_dict[mode + '_recall'] = {20: [], 50: [], 100: []}
@@ -87,6 +92,45 @@ class SGRecall(SceneGraphEvaluation):
             phrdet=mode=='phrdet',
         )
         local_container['pred_to_gt'] = pred_to_gt
+
+        # ============================
+        # Collect labels for confusion matrix
+        # Match by (subject_idx, object_idx)
+        # ============================
+
+        pred_labels = rel_scores[:, 1:].argmax(1) + 1
+
+        # 第一次初始化
+        if not hasattr(self, "cm_gt"):
+            self.cm_gt = []
+            self.cm_pred = []
+
+        # 建立 GT relation pair -> predicate 的映射
+        pair_to_gt = {}
+
+        for rel in gt_rels:
+            s = int(rel[0])
+            o = int(rel[1])
+            p = int(rel[2])
+
+            pair_to_gt[(s, o)] = p
+
+        # 统计 Top-K（与 Recall 保持一致）
+        topk = min(1000, len(pred_rel_inds))
+
+        for i in range(topk):
+
+            s = int(pred_rel_inds[i, 0])
+            o = int(pred_rel_inds[i, 1])
+
+            if (s, o) not in pair_to_gt:
+                continue
+
+            gt_cls = pair_to_gt[(s, o)]
+            pred_cls = int(pred_labels[i])
+
+            self.cm_gt.append(gt_cls)
+            self.cm_pred.append(pred_cls)
         
 
         ## Multi-labels 

@@ -58,6 +58,7 @@ def gen_tree(node_container, pair_score, node_scores, root, remain_index, mode):
     pair_scores: [obj_num, obj_num]
     node_scores: [obj_num]
     """
+    visited = set()
     num_nodes = len(node_container)
     device = pair_score.device
     # Step 0
@@ -80,14 +81,31 @@ def gen_tree(node_container, pair_score, node_scores, root, remain_index, mode):
         insert_id = int(best_id) % wid
         best_depend_node = select_node[depend_id]
         best_insert_node = node_container[insert_id]
-        best_depend_node.add_child(best_insert_node)
-
+        # best_depend_node.add_child(best_insert_node)
+        safe_add(best_depend_node, best_insert_node, visited)
         select_node.append(best_insert_node)
         select_index.append(best_insert_node.index)
         node_container.remove(best_insert_node)
         remain_index.remove(best_insert_node.index)
 
+        if best_insert_node.parent is not None:
+            continue
 
+def safe_add(parent, child, visited):
+    if child is None:
+        return
+
+    # ❌ 已经被挂载过 → 直接跳过（防 cycle）
+    if id(child) in visited:
+        return
+
+    visited.add(id(child))
+
+    # ❌ 防止重复 parent（关键）
+    if child.parent is not None:
+        return
+
+    parent.add_child(child)
 
 
 def arbForest_to_biForest(forest):
@@ -256,6 +274,8 @@ class ArbitraryTree(object):
         return BiTree(self.index, self.score, self.label, self.box, self.is_root)
 
     def add_child(self, child):
+        if child.parent is not None:
+            return
         child.parent = self
         self.children.append(child)
 

@@ -1025,7 +1025,7 @@ class RotatedTwoStageDetector_Mul(nn.Module):
             np_en = [f2 for f2 in f_en if len(f2) != 0]
 
             if len(no_f_results) == 0:
-                return 666,None
+                return None,None
             else:
                 all_box = torch.tensor(np.concatenate(no_f_results,axis=0)).cuda()
 
@@ -1241,12 +1241,35 @@ class RotatedTwoStageDetector_Mul(nn.Module):
             
             for k in range(len(imgs)):
                 det_box, scale= self.batch(imgs[k].unsqueeze(0),[targets[k]])
+
+                # 跳过空 proposal
+                if det_box is None:
+                    print(f"skip image {k}: no valid proposals")
+                    continue
+
                 p.append(det_box)
                 s_f.append(scale)
                 
             losses = dict()
            
             x = self.extract_feat(sgd_data[0].tensors) # feature
+
+            if len(p) == 0:
+
+                print("all images skipped: no valid proposals")
+
+                if self.training:
+
+                    zero_loss = torch.tensor(
+                        0.,
+                        device=sgd_data[0].tensors.device,
+                        requires_grad=True
+                    )
+
+                    return {"loss_rel": zero_loss}
+
+                else:
+                    return []
             ##
             if self.roi_heads:  ### relation
                  x, result, detector_losses = self.roi_heads(x, p, sgd_data[1], logger,

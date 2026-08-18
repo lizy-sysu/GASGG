@@ -21,6 +21,8 @@ def compute_on_dataset(model, data_loader, device, synchronize_gather=True, time
                        ,logger = None,confu_matri_path = None,ite = None,CCM = None,vae = None, bce = None):
     model.eval()
     results_dict = {}
+    all_relation_features = []
+    all_relation_probs = []
     cpu_device = torch.device("cpu")
     torch.cuda.empty_cache()
     debug_i = 0
@@ -38,6 +40,9 @@ def compute_on_dataset(model, data_loader, device, synchronize_gather=True, time
             else:
                 # relation detection needs the targets
                 output = model(images.to(device), targets,logger = logger, sgd_data = [imgs, tar1] if imgs is not None else None)
+                predictor = model.roi_heads.relation.predictor
+                all_relation_features.append(predictor.rel_feature)
+                all_relation_probs.append(predictor.rel_probability)
 
             if timer:
                 if not cfg.MODEL.DEVICE == 'cpu':
@@ -55,6 +60,19 @@ def compute_on_dataset(model, data_loader, device, synchronize_gather=True, time
                 {img_id: result for img_id, result in zip(image_ids, output)}
             )
     torch.cuda.empty_cache()
+    if len(all_relation_features) > 0:
+
+        torch.save(
+            torch.cat(all_relation_features, dim=0),
+            os.path.join(cfg.OUTPUT_DIR, "relation_feature.pt")
+        )
+
+        torch.save(
+            torch.cat(all_relation_probs, dim=0),
+            os.path.join(cfg.OUTPUT_DIR, "relation_probability.pt")
+        )
+
+        print("Relation features saved.")
     return results_dict
 
 

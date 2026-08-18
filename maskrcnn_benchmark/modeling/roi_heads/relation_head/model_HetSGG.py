@@ -37,7 +37,7 @@ class HetSGG(torch.nn.Module):
         num_classes_obj = cfg.MODEL.ROI_BOX_HEAD.NUM_CLASSES
         num_classes_pred = cfg.MODEL.ROI_RELATION_HEAD.NUM_CLASSES
         
-        self.vg_cat_dict = json.load(open("/media/dell/data1/WTZ/SGG_Frame/data/labels.json", 'r'))
+        self.vg_cat_dict = json.load(open("/home/heda/lzy/SGG-ToolKit/data/labels.json", 'r'))
 
         self.vg_map_arr = self.compute_category_mapping_array()
 

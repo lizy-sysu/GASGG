@@ -64,7 +64,9 @@ from .model_Hybrid_Attention import SHA_Context, SHA_Encoder
 
 import torch
 import numpy as np
+from torch.cuda.amp import autocast
 
+from maskrcnn_benchmark.modeling.roi_heads.relation_head.global_context import GlobalContextEncoding
 
 @registry.ROI_RELATION_PREDICTOR.register("HetSGG_Predictor")
 class HetSGG_Predictor(nn.Module):
@@ -189,14 +191,145 @@ class RPCM(nn.Module):
         assert in_channels is not None
         self.in_channels = in_channels
         self.obj_dim = in_channels
-        
-
+        self.use_glove_processing = config.MODEL.ROI_RELATION_HEAD.PREDICT_USE_GLOVE_PROCESSING
+        # self.use_global_context = config.MODEL.ROI_RELATION_HEAD.GLOBAL_CONTEXT.ENABLED
+        self.use_lpg_sum_pre_feat = config.MODEL.ROI_RELATION_HEAD.PREDICT_USE_LPG_SUM_PRE_FEAT
+        self.use_bias = config.MODEL.ROI_RELATION_HEAD.PREDICT_USE_BIAS
         self.use_vision = config.MODEL.ROI_RELATION_HEAD.PREDICT_USE_VISION
         from maskrcnn_benchmark.data import get_dataset_statistics
         statistics = get_dataset_statistics(config)
 
         obj_classes, rel_classes, att_classes = statistics['obj_classes'], statistics['rel_classes'], statistics[
             'att_classes']
+        self.obj_classes = obj_classes
+        self.rel_classes = rel_classes
+        print("=== statistics keys ===")
+        print(statistics.keys())
+
+        print("\n=== shapes ===")
+        print("fg_matrix:", statistics['fg_matrix'].shape)
+        print("pred_dist:", statistics['pred_dist'].shape)
+
+        print("\n=== class info ===")
+        print("num obj classes:", len(statistics['obj_classes']))
+        print("num rel classes:", len(statistics['rel_classes']))
+        print("num att classes:", len(statistics['att_classes']))
+
+        pred_dist = statistics['pred_dist']
+        obj_classes = statistics['obj_classes']
+        rel_classes = statistics['rel_classes']
+
+        i, j = 1, 2  # 随便选一对
+        print(f"\n=== pair: {obj_classes[i]} - {obj_classes[j]} ===")
+
+        rel_probs = pred_dist[i, j]
+        topk = rel_probs.topk(5)
+
+        for idx, val in zip(topk.indices, topk.values):
+            print(rel_classes[idx], float(val))
+        
+        fg = statistics['fg_matrix']
+
+        print("\nfg_matrix sample:")
+        print(fg[i, j])
+        print("sum:", fg[i, j].sum())
+
+        import pandas as pd
+
+        fg = statistics['fg_matrix']
+        obj_classes = statistics['obj_classes']
+        rel_classes = statistics['rel_classes']
+
+        rows = []
+
+        for i, sub in enumerate(obj_classes):
+            for j, obj in enumerate(obj_classes):
+
+                # 所有关系的总次数
+                total_count = int(fg[i, j].sum())
+
+                if total_count == 0:
+                    continue
+
+                # 出现过哪些关系
+                rel_list = []
+                for k, rel in enumerate(rel_classes):
+                    cnt = int(fg[i, j, k])
+                    if cnt > 0:
+                        rel_list.append(f"{rel}({cnt})")
+
+                rows.append({
+                    "Subject": sub,
+                    "Object": obj,
+                    "TotalCount": total_count,
+                    "RelationNum": len(rel_list),
+                    "Relations": ", ".join(rel_list)
+                })
+
+        df = pd.DataFrame(rows)
+        df = df.sort_values("TotalCount", ascending=False)
+
+        print(df)
+
+        df.to_csv("all_object_pairs.csv", index=False, encoding="utf-8-sig")
+
+        # import pandas as pd
+
+        # rows = []
+
+        # rel_name = "parallelly docked at"
+        # rel_idx = rel_classes.index(rel_name)
+
+        # for i, sub in enumerate(obj_classes):
+        #     for j, obj in enumerate(obj_classes):
+
+        #         cnt = int(fg[i, j, rel_idx])
+
+        #         if cnt == 0:
+        #             continue
+
+        #         rows.append({
+        #             "Subject": sub,
+        #             "Object": obj,
+        #             "Count": cnt,
+        #             "Probability": torch.exp(pred_dist[i, j, rel_idx]).item(),
+        #             "LogProb": float(pred_dist[i, j, rel_idx])
+        #         })
+
+        # df = pd.DataFrame(rows)
+        # df = df.sort_values("Count", ascending=False)
+
+        # print(df)
+        # heatmap_data = df.pivot(
+        #     index="Subject",
+        #     columns="Object",
+        #     values="Probability"
+        # ).fillna(0)
+        # import matplotlib.pyplot as plt
+        # import seaborn as sns
+
+        # plt.figure(figsize=(12,10))
+
+        # sns.heatmap(
+        #     heatmap_data,
+        #     cmap="YlOrRd",          # 黄→橙→红
+        #     linewidths=0.3,
+        #     square=True,
+        #     # cbar_kws={"label":"Prior Probability"}
+        # )
+
+        # plt.xlabel("Object Category", fontsize=36)
+        # plt.ylabel("Subject Category", fontsize=36)
+        # # plt.title("Prior Probability of 'parallelly docked at'", fontsize=16)
+
+        # plt.xticks(rotation=90,fontsize=40)
+        # plt.yticks(rotation=0,fontsize=40)
+        # plt.tight_layout()
+        # plt.savefig("parallelly_docked_probability_heatmap.pdf", dpi=600)
+        # plt.savefig("parallelly_docked_probability_heatmap.png", dpi=600)
+        # plt.show()
+        # breakpoint() 
+
         assert self.num_obj_cls == len(obj_classes)
         # assert self.num_att_cls == len(att_classes)
         assert self.num_rel_cls == len(rel_classes)
@@ -212,10 +345,10 @@ class RPCM(nn.Module):
 
         self.embed_dim = 300 # config.MODEL.ROI_RELATION_HEAD.PENET_EMBED_DIM
         dropout_p = 0.2 # config.MODEL.ROI_RELATION_HEAD.PENET_DROPOUT
-        
+
         self.pairwise_feature_extractor = PairwiseFeatureExtractor(cfg, in_channels)
-        obj_embed_vecs = obj_edge_vectors(obj_classes, wv_dir=self.cfg.GLOVE_DIR, wv_dim=self.embed_dim)  # load Glove for objects
-        rel_embed_vecs = rel_vectors(rel_classes, wv_dir=config.GLOVE_DIR, wv_dim=self.embed_dim)   # load Glove for predicates
+        obj_embed_vecs = obj_edge_vectors(obj_classes, wv_dir=self.cfg.GLOVE_DIR, wv_dim=self.embed_dim, use_bias=self.use_bias)  # load Glove for objects
+        rel_embed_vecs = rel_vectors(rel_classes, wv_dir=config.GLOVE_DIR, wv_dim=self.embed_dim, use_bias=self.use_bias)   # load Glove for predicates
         self.obj_embed = nn.Embedding(self.num_obj_cls, self.embed_dim)
         self.rel_embed = nn.Embedding(self.num_rel_cls, self.embed_dim)
         with torch.no_grad():
@@ -229,6 +362,9 @@ class RPCM(nn.Module):
         self.gate_sub = nn.Linear(self.mlp_dim*2, self.mlp_dim)  
         self.gate_obj = nn.Linear(self.mlp_dim*2, self.mlp_dim)
         self.gate_pred = nn.Linear(self.mlp_dim*2, self.mlp_dim)
+
+        self.obj_fusion_weight = nn.Parameter(torch.ones(3))
+        self.rel_fusion_weight = nn.Parameter(torch.ones(3))
 
         self.vis2sem = nn.Sequential(*[
             nn.Linear(self.mlp_dim, self.mlp_dim*2), nn.ReLU(True),
@@ -263,10 +399,16 @@ class RPCM(nn.Module):
         self.logit_scale = nn.Parameter(torch.ones([]) * np.log(1 / 0.07))
 
         ##### refine object labels
-        self.pos_embed = nn.Sequential(*[
-            nn.Linear(9, 32), nn.BatchNorm1d(32, momentum= 0.001),
-            nn.Linear(32, 128), nn.ReLU(inplace=True),
-        ])
+        # self.pos_embed = nn.Sequential(*[
+        #     nn.Linear(9, 32), nn.BatchNorm1d(32, momentum= 0.001),
+        #     nn.Linear(32, 128), nn.ReLU(inplace=True),
+        # ])
+        self.pos_embed = nn.Sequential(
+            nn.Linear(9, 32),
+            nn.LayerNorm(32),
+            nn.ReLU(inplace=True),
+            nn.Linear(32, 128),
+        )
 
         self.type = self.cfg.Type
   
@@ -299,7 +441,18 @@ class RPCM(nn.Module):
         if self.feat_update_step > 0:
             self.gcn_collect_feat = _GraphConvolutionLayer_Collect(self.mlp_dim*2, self.mlp_dim*2)
             self.gcn_update_feat = _GraphConvolutionLayer_Update(self.mlp_dim*2, self.mlp_dim*2)
-        
+        # ctx_dim = 256   # 和 GlobalContextEncoding 对齐
+        # embed_dim = self.embed_dim
+
+        # self.global_context = GlobalContextEncoding(
+        #     num_classes=self.num_rel_cls,
+        #     ctx_dim=ctx_dim
+        # )
+
+        # # 融合层
+        # self.obj_gc_fusion = nn.Linear(embed_dim + ctx_dim, embed_dim)
+        # 共生概率
+        self.bias_alpha = nn.Parameter(torch.tensor(0.1))
 
 
     def build_dict(self,lists):
@@ -410,6 +563,9 @@ class RPCM(nn.Module):
         obj_feats = [x_obj] 
         pred_feats = [x_pred]
         
+        # # 计算归一化的融合权重
+        obj_w = F.softmax(self.obj_fusion_weight, dim=0)
+        rel_w = F.softmax(self.rel_fusion_weight, dim=0)
 
         for t in range(self.feat_update_step):
             # message from other objects
@@ -417,8 +573,8 @@ class RPCM(nn.Module):
 
             source_rel_sub = self.gcn_collect_feat(obj_feats[t], pred_feats[t], subj_pred_map, 0)
             source_rel_obj = self.gcn_collect_feat(obj_feats[t], pred_feats[t], obj_pred_map, 1)
-            source2obj_all = (source_obj + source_rel_sub + source_rel_obj) / 3
-
+            # source2obj_all = (source_obj + source_rel_sub + source_rel_obj) / 3
+            source2obj_all = source_obj * obj_w[0] + source_rel_sub * obj_w[1] + source_rel_obj * obj_w[2]
             obj_feats.append(self.gcn_update_feat(obj_feats[t], source2obj_all, 0))
             #update predicate logits
 
@@ -426,7 +582,8 @@ class RPCM(nn.Module):
             source_sub_rel = self.gcn_collect_feat(pred_feats[t], obj_feats[t], subj_pred_map.t(), 2)
             source_obj_rel = self.gcn_collect_feat(pred_feats[t], obj_feats[t], obj_pred_map.t(), 3)
             source_rel_rel = self.gcn_collect_feat(pred_feats[t], pred_feats[t], pred_pred_map, 5)
-            source2rel_all = (source_sub_rel + source_obj_rel + source_rel_rel) / 3
+            # source2rel_all = (source_sub_rel + source_obj_rel + source_rel_rel) / 3
+            source2rel_all = source_sub_rel * rel_w[0] + source_obj_rel * rel_w[1] + source_rel_rel * rel_w[2]
             pred_feats.append(self.gcn_update_feat(pred_feats[t], source2rel_all, 1))  
 
 
@@ -434,7 +591,9 @@ class RPCM(nn.Module):
         roi_features = obj_feats[-1]
         union_features = pred_feats[-1] 
         
-        
+        if self.use_lpg_sum_pre_feat:
+            roi_features = roi_features + augment_obj_feat
+            union_features = union_features + rel_feats
         
         # refine object labels
         entity_dists, entity_preds, obj_labels = self.refine_obj_labels(roi_features, proposals)
@@ -467,14 +626,17 @@ class RPCM(nn.Module):
 
             sem_sub = self.vis2sem(sub_rep[pair_idx[:, 0]])  # h(xs)
             sem_obj = self.vis2sem(obj_rep[pair_idx[:, 1]])  # h(xo)
-            
+
             gate_sem_sub = torch.sigmoid(self.gate_sub(cat((s_embed, sem_sub), dim=-1)))  # gs
             gate_sem_obj = torch.sigmoid(self.gate_obj(cat((o_embed, sem_obj), dim=-1)))  # go
-
+                
             sub = s_embed + sem_sub * gate_sem_sub  # s = Ws x ts + gs · h(xs)  i.e., s = Ws x ts + vs
             obj = o_embed + sem_obj * gate_sem_obj  # o = Wo x to + go · h(xo)  i.e., o = Wo x to + vo
 
-            ##### for the model convergence
+            #####
+            sub = sub.float()
+            obj = obj.float()
+
             sub = self.norm_sub(self.dropout_sub(torch.relu(self.linear_sub(sub))) + sub)
             obj = self.norm_obj(self.dropout_obj(torch.relu(self.linear_obj(obj))) + obj)
             #####
@@ -501,11 +663,17 @@ class RPCM(nn.Module):
         kmeans = KMeans(n_clusters= self.Par-1, n_init=10, random_state=0).fit(other_classes)
         labels = kmeans.labels_
 
+        # coarse_map = torch.zeros(self.num_rel_cls).long().cuda()
+        # coarse_map[0] = 0  # background
+        # for i, c in enumerate(labels):
+        #     coarse_map[i + 1] = c + 1
+
         new_predicates = np.vstack((background_class, kmeans.cluster_centers_))
         predicate_proto2 = torch.Tensor(new_predicates).cuda()
         rel_rep1 = self.norm_rel_rep(self.dropout_rel_rep(torch.relu(self.linear_rel_rep(rel_rep1))) + rel_rep1)
         rel_rep1 = self.project_head(self.dropout_rel(torch.relu(rel_rep1)))   
-   
+
+
         predicate_proto1 = self.project_head(self.dropout_pred(torch.relu(predicate_proto1)))
         predicate_proto2 = self.project_head(self.dropout_pred(torch.relu(predicate_proto2)))
 
@@ -514,10 +682,25 @@ class RPCM(nn.Module):
         predicate_proto_norm2 = predicate_proto2 / predicate_proto2.norm(dim=1, keepdim=True)
         rel_dists = rel_rep_norm1 @ predicate_proto_norm1.t() * self.logit_scale.exp()
         ### (Prototype-based Learning  ---- cosine similarity) & (Relation Prediction)
+        # rel_dists_fine = rel_rep_norm1 @ predicate_proto_norm1.t()
+        # rel_dists_coarse = rel_rep_norm1 @ predicate_proto_norm2.t()
+        # rel_dists = rel_dists_fine * self.logit_scale.exp()
+
+        if not self.training:
+            self.rel_feature = rel_rep1.detach().cpu()
+            self.rel_probability = F.softmax(rel_dists, dim=-1).detach().cpu()
+                
+        # bias module
+        if self.cfg.MODEL.ROI_RELATION_HEAD.PREDICT_USE_BIAS:
+            bias = self.bias_module(pair_pred, gt=rel_labels)
+
+            bias = bias - bias.mean(dim=-1, keepdim=True)
+
+            rel_dists = rel_dists + self.bias_alpha * bias
 
         # the rel_dists will be used to calculate the Le_sim with the ce_loss
         entity_dists = entity_dists.split(num_objs, dim=0)
-        
+
         
         if self.training :
 
@@ -574,14 +757,44 @@ class RPCM(nn.Module):
             #topK_sorted_distance_set_neg = sorted_distance_set_neg[:, :6].sum(dim=1) / 5  # obtaining g-, where k1 = 10, 
             loss_sum = torch.max(torch.zeros(rel_labels.size(0)).cuda(), distance_set_pos - topK_sorted_distance_set_neg + gamma1).mean()
             add_losses.update({"loss_dis": loss_sum})     # Le_euc = max(0, (g+) - (g-) + gamma1)
+            
+            # # ================= CTS =================
 
+            # coarse_target = coarse_map[rel_labels]
+
+            # cts_ce_loss = F.cross_entropy(
+            #     rel_dists_coarse,
+            #     coarse_target
+            # )
+
+            # fine_prob = F.softmax(rel_dists_fine.detach(), dim=-1)
+
+            # coarse_target_dist = torch.zeros(
+            #     fine_prob.size(0),
+            #     self.Par
+            # ).cuda()
+
+            # for fine_id in range(self.num_rel_cls):
+
+            #     coarse_id = coarse_map[fine_id]
+
+            #     coarse_target_dist[:, coarse_id] += fine_prob[:, fine_id]
+
+            # cts_kl_loss = F.kl_div(
+            #     F.log_softmax(rel_dists_coarse, dim=-1),
+            #     coarse_target_dist.detach(),
+            #     reduction='batchmean'
+            # )
+
+            # add_losses["cts_ce_loss"] = 0.1 * cts_ce_loss
+            # add_losses["cts_kl_loss"] = 0.05 * cts_kl_loss
 
         rel_dists = rel_dists.split(num_rels, dim=0)
         return entity_dists, rel_dists, add_losses  
                 
 
 
-
+    
     def refine_obj_labels(self, roi_features, proposals):
         use_gt_label = self.training or self.cfg.MODEL.ROI_RELATION_HEAD.USE_GT_OBJECT_LABEL
         obj_labels = cat([proposal.get_field("labels") for proposal in proposals], dim=0) if use_gt_label else None
@@ -681,7 +894,7 @@ class PrototypeEmbeddingNetwork(nn.Module):
         self.num_att_cls = config.MODEL.ROI_ATTRIBUTE_HEAD.NUM_ATTRIBUTES
         self.num_rel_cls = config.MODEL.ROI_RELATION_HEAD.NUM_CLASSES
         self.cfg = config
-
+        self.use_bias = config.MODEL.ROI_RELATION_HEAD.PREDICT_USE_BIAS
         assert in_channels is not None
         self.in_channels = in_channels
         self.obj_dim = in_channels # --0206
@@ -717,8 +930,8 @@ class PrototypeEmbeddingNetwork(nn.Module):
         dropout_p = 0.2 # config.MODEL.ROI_RELATION_HEAD.PENET_DROPOUT
         
         
-        obj_embed_vecs = obj_edge_vectors(obj_classes, wv_dir=self.cfg.GLOVE_DIR, wv_dim=self.embed_dim)  # load Glove for objects
-        rel_embed_vecs = rel_vectors(rel_classes, wv_dir=config.GLOVE_DIR, wv_dim=self.embed_dim)   # load Glove for predicates
+        obj_embed_vecs = obj_edge_vectors(obj_classes, wv_dir=self.cfg.GLOVE_DIR, wv_dim=self.embed_dim, use_bias=self.use_bias)  # load Glove for objects
+        rel_embed_vecs = rel_vectors(rel_classes, wv_dir=config.GLOVE_DIR, wv_dim=self.embed_dim, use_bias=self.use_bias)   # load Glove for predicates
         self.obj_embed = nn.Embedding(self.num_obj_cls, self.embed_dim)
         self.rel_embed = nn.Embedding(self.num_rel_cls, self.embed_dim)
         with torch.no_grad():
@@ -905,7 +1118,7 @@ class PrototypeEmbeddingNetwork(nn.Module):
     def forward(self, proposals, rel_pair_idxs, rel_labels, rel_binarys, roi_features, union_features, logger=None):
 
         add_losses = {}
-        add_data = {}
+        # add_data = {}
 
         # refine object labels
         entity_dists, entity_preds = self.refine_obj_labels(roi_features, proposals)
@@ -917,7 +1130,8 @@ class PrototypeEmbeddingNetwork(nn.Module):
         sub_rep = entity_rep[:, 1].contiguous().view(-1, self.mlp_dim)    # xs 视觉特征
         obj_rep = entity_rep[:, 0].contiguous().view(-1, self.mlp_dim)    # xo
 
-        entity_embeds = self.obj_embed(entity_preds) # obtaining the word embedding of entities with GloVe   标签的编码 nums,300
+        # entity_embeds = self.obj_embed(entity_preds) # obtaining the word embedding of entities with GloVe   标签的编码 nums,300
+        entity_embeds = self.obj_embed(entity_preds).float()
 
         num_rels = [r.shape[0] for r in rel_pair_idxs]
         num_objs = [len(b) for b in proposals]
@@ -1021,7 +1235,8 @@ class PrototypeEmbeddingNetwork(nn.Module):
             ### end
 
 
-        return entity_dists, rel_dists, add_losses, add_data
+        # return entity_dists, rel_dists, add_losses, add_data
+        return entity_dists, rel_dists, add_losses
 
 
 

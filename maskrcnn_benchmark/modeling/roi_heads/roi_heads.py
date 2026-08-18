@@ -24,7 +24,7 @@ class CombinedROIHeads(torch.nn.ModuleDict):
 
 
         if self.cfg.MODEL.ROI_RELATION_HEAD.PREDICTOR in ['HetSGG_Predictor', 'HetSGGplus_Predictor']:
-            self.vg_cat_dict = json.load(open(f'/media/dell/data1/WTZ/SGG_Frame/data/labels.json', 'r'))
+            self.vg_cat_dict = json.load(open(f'/home/heda/lzy/SGG-ToolKit/data/labels.json', 'r'))
 
         if cfg.MODEL.ROI_RELATION_HEAD.USE_GT_BOX:
             self.mode = 'predcls' if cfg.MODEL.ROI_RELATION_HEAD.USE_GT_OBJECT_LABEL else "sgcls"

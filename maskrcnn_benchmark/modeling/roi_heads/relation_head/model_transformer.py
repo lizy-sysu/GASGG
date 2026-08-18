@@ -213,7 +213,9 @@ class MultiHeadAttention(nn.Module):
         k = k.permute(2, 0, 1, 3).contiguous().view(-1, len_k, d_k)  # (n*b) x lk x dk
         v = v.permute(2, 0, 1, 3).contiguous().view(-1, len_v, d_v)  # (n*b) x lv x dv
 
-        mask = mask.repeat(n_head, 1, 1)  # (n*b) x .. x ..
+        # mask = mask.repeat(n_head, 1, 1)  # (n*b) x .. x ..
+        mask = mask.unsqueeze(1).expand(-1, n_head, -1, -1)
+        mask = mask.reshape(-1, mask.size(-2), mask.size(-1))
         output, attn = self.attention(q, k, v, mask=mask)
 
         output = output.view(n_head, sz_b, len_q, d_v)
