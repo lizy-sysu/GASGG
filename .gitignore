@@ -34,3 +34,11 @@ output/
 outputs/
 checkpoints/RPCM/rpcm_results/
 *.so
+
+# Experiment outputs
+Checkpoints/
+Rank_Frequency_Distribution.pdf
+Rank_Frequency_Distribution.png
+all_object_pairs.csv
+parallelly_docked_probability_heatmap.pdf
+parallelly_docked_probability_heatmap.png
