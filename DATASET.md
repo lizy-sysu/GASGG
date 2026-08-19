@@ -1,5 +1,5 @@
 
-## instructions
+## STAR
 <!-- Download the [STAR_SGG.zip]() file and unzip it, then set the paths in maskrcnn_benchmark/config/paths_catalog.py on line 10. \
 STAR_SGG.zip contains the SGG need files, e.g. STAR-SGG-with-attri.h5, etc. -->
 
@@ -15,3 +15,6 @@ STAR_SGG/
 └── STAR-SGG-dicts-with-attri.json
 ```
 Finally, setup path "yourpath/STAR_SGG/" in maskrcnn_benchmark/config/paths_catalog.py on line 10.
+
+## ReCon1M
+Download the dataset [ReCon1M](https://recon1m-dataset.github.io/) and unzip it. Then put the files into a folder as STAR.

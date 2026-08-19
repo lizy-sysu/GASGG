@@ -18,7 +18,6 @@ Remote sensing scene graph generation (SGG) aims to detect geographic entities t
 ## 🛠️ Installation
 
 ```bash
-# download the SGG_ToolKit project manually or via git.
 git clone https://github.com/lizy-sysu/GASGG.git
 cd SGG_ToolKit
 
@@ -28,21 +27,21 @@ conda activate SGG_ToolKit
 conda install ipython scipy h5py
 pip install ninja yacs cython matplotlib tqdm opencv-python overrides shapely ipdb
 
-# Installing torch, after my attempts, is more successful with pip than conda!, the installation commands can be found here: https://pytorch.org/get-started/previous-versions/
+# Installing torch, the installation commands can be found here: https://pytorch.org/get-started/previous-versions/
 pip install torch==1.7.1+cu110 torchvision==0.8.2+cu110 torchaudio==0.7.2 -f https://download.pytorch.org/whl/torch_stable.html
 
 # Compile cocoapi and apex, the same as https://github.com/KaihuaTang/Scene-Graph-Benchmark.pytorch
-download cocoapi.zip in https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS/tree/main, then unzip it # git clone https://github.com/cocodataset/cocoapi.git, can try multiple times or check the network and if it fails
+git clone https://github.com/cocodataset/cocoapi.git
 cd cocoapi/PythonAPI
 python setup.py build_ext install
 
-download apex.zip in https://huggingface.co/Zhuzi24/STAR_OBJ_REL_WEIGHTS/tree/main, then unzip it # git clone https://github.com/NVIDIA/apex.git, can try multiple times or check the network and if it fails
+git clone https://github.com/NVIDIA/apex.git
 cd apex
 # "python setup.py install --cuda_ext --cpp_ext" will limit the specific version, designed to modify the setup.py, after trying it will work
 python setup.py install 
 
- pip install torch-geometric==2.0.4  torch-scatter==2.0.7 torch-sparse==0.6.9 
- pip install numpy==1.23.5
+pip install torch-geometric==2.0.4  torch-scatter==2.0.7 torch-sparse==0.6.9 
+pip install numpy==1.23.5
 
 # Overall compilation
 python setup.py build develop
@@ -67,9 +66,25 @@ GASGG is evaluated on remote sensing scene graph generation datasets, including:
 - **STAR**
 - **ReCon1M**
 
-Please prepare the datasets according to the corresponding dataset organization and configuration files before testing.
+Please prepare the datasets according to the corresponding dataset organization and configuration file `DATASET.md` before testing.
 
 The dataset paths should be correctly specified in the configuration files, including image, annotation, and pretrained object detection model paths.
+
+---
+
+## 🔑 Pretrained Models
+
+Download following pre-trained models for GASGG. The download link can be found at: https://pan.baidu.com/s/1N6zuXSPc-iWAZiu6rh-yGA. code:jkhm
+
+| Dataset | Task |
+|---------|------|
+| STAR | PredCls |
+| STAR | SGCls |
+| STAR | SGDet |
+| ReCon1M | PredCls |
+| ReCon1M | SGCls |
+| ReCon1M | SGDet |
+
 
 ---
 
@@ -103,27 +118,9 @@ Before testing, please check the following settings in the corresponding scripts
 
 ```text
 Dataset path
-Pretrained object detection model
 Trained GASGG checkpoint
-Output directory
-CUDA_VISIBLE_DEVICES
+output path
 ```
-
----
-
-## 🔑 Pretrained Models
-
-Pretrained GASGG models will be released after the paper is published.
-
-| Dataset | Task | Model |
-|---------|------|-------|
-| STAR | PredCls | Coming soon |
-| STAR | SGCls | Coming soon |
-| STAR | SGDet | Coming soon |
-| ReCon1M | PredCls | Coming soon |
-| ReCon1M | SGCls | Coming soon |
-| ReCon1M | SGDet | Coming soon |
-
 
 ---
 
